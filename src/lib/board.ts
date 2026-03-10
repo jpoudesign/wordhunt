@@ -11,51 +11,44 @@ function mulberry32(seed: number) {
   };
 }
 
-/** English letter frequency (approximate, for Boggle-style boards) */
-const LETTERS = [
-  ..."EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE", // E
-  ..."AAAAAAAAAAAAAAAAAAAAAAAA",       // A
-  ..."RRRRRRRRRRRRRRRRRRRR",          // R
-  ..."IIIIIIIIIIIIIIIIIIII",          // I
-  ..."OOOOOOOOOOOOOOOOOO",            // O
-  ..."TTTTTTTTTTTTTTTTTT",            // T
-  ..."NNNNNNNNNNNNNNNNN",             // N
-  ..."SSSSSSSSSSSSSSSS",              // S
-  ..."LLLLLLLLLLLLLLL",               // L
-  ..."CCCCCCCCCCCCCC",               // C
-  ..."UUUUUUUUUUUUU",                // U
-  ..."DDDDDDDDDDDD",                 // D
-  ..."PPPPPPPPPPPPP",                // P
-  ..."MMMMMMMMMMMM",                 // M
-  ..."HHHHHHHHHHH",                  // H
-  ..."GGGGGGGGGG",                   // G
-  ..."BBBBBBBBB",                    // B
-  ..."FFFFFFFFF",                    // F
-  ..."YYYYYYYY",                     // Y
-  ..."WWWWWWW",                      // W
-  ..."KKKKKK",                       // K
-  ..."VVVVV",                        // V
-  ..."XXXX",                         // X
-  ..."ZZZ",                          // Z
-  ..."JJJ",                          // J
-  ..."QQ",                           // Q
+/**
+ * Standard Boggle dice (16 dice, 6 letters each).
+ * Each die has a fixed set; we pick one letter per die for variety.
+ */
+const BOGGLE_DICE = [
+  "AAEEGN", "ABBJOO", "ACHOPS", "AFFKPS",
+  "AOOTTW", "CIMOTU", "DEILRX", "DELRVY",
+  "DISTTY", "EEGHNW", "EEINSU", "EIRSTT",
+  "ELRTTY", "HIMNQU", "HLNNRZ", "OTTTUW",
 ];
 
 export function generateBoard(seed: string, size: number): string[][] {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    const c = seed.charCodeAt(i);
-    hash = (hash << 5) - hash + c;
-    hash = hash & hash;
+  const s = String(seed ?? "").trim();
+  let hash = 5381;
+  for (let i = 0; i < s.length; i++) {
+    hash = (Math.imul(hash, 33) + s.charCodeAt(i)) | 0;
   }
   const rand = mulberry32(Math.abs(hash) || 1);
 
+  const numCells = size * size;
+  const dice = BOGGLE_DICE.slice(0, Math.min(numCells, BOGGLE_DICE.length));
+
+  const order: number[] = [];
+  for (let i = 0; i < dice.length; i++) order.push(i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+
   const board: string[][] = [];
+  let idx = 0;
   for (let r = 0; r < size; r++) {
     const row: string[] = [];
     for (let c = 0; c < size; c++) {
-      const idx = Math.floor(rand() * LETTERS.length);
-      row.push(LETTERS[idx]);
+      const die = dice[order[idx % dice.length]];
+      const letter = die[Math.floor(rand() * 6)];
+      row.push(letter === "Q" ? "QU" : letter);
+      idx++;
     }
     board.push(row);
   }
@@ -80,15 +73,20 @@ export function canFormWord(
   const cols = board[0]?.length ?? 0;
 
   function dfs(r: number, c: number, idx: number, seen: Set<string>): boolean {
-    if (idx === upper.length) return true;
+    if (idx >= upper.length) return true;
     const key = `${r},${c}`;
     if (seen.has(key)) return false;
     if (r < 0 || r >= rows || c < 0 || c >= cols) return false;
-    if (board[r][c] !== upper[idx]) return false;
+    const cell = board[r][c];
+    const match = cell === "QU"
+      ? upper.slice(idx, idx + 2) === "QU"
+      : upper[idx] === cell;
+    const advance = cell === "QU" ? 2 : 1;
+    if (!match) return false;
 
     seen.add(key);
     for (const [dr, dc] of DIRS) {
-      if (dfs(r + dr, c + dc, idx + 1, seen)) {
+      if (dfs(r + dr, c + dc, idx + advance, seen)) {
         seen.delete(key);
         return true;
       }
@@ -107,12 +105,12 @@ export function canFormWord(
   return false;
 }
 
-/** GamePigeon-style scoring: 3-4=1, 5=2, 6=3, 7+=5 */
+/** GamePigeon-style scoring: 3-4=100, 5=200, 6=300, 7+=500 */
 export function scoreWord(word: string): number {
   const len = word.length;
   if (len <= 2) return 0;
-  if (len <= 4) return 1;
-  if (len === 5) return 2;
-  if (len === 6) return 3;
-  return 5;
+  if (len <= 4) return 100;
+  if (len === 5) return 200;
+  if (len === 6) return 300;
+  return 500;
 }

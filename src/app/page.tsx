@@ -48,7 +48,7 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-amber-50 to-orange-50 font-sans dark:from-zinc-950 dark:to-zinc-900">
-      <main className="flex min-h-screen w-full max-w-md flex-col items-center justify-center gap-8 px-6 py-16 text-center">
+      <main className="flex min-h-screen max-w-md flex-col items-center justify-center gap-8 px-6 py-16 text-center">
         <div>
           <h1 className="text-4xl font-bold tracking-tight text-amber-900 dark:text-amber-100">
             Word Hunt

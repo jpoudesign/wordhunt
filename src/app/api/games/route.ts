@@ -7,7 +7,6 @@ type CreateGameBody = {
 };
 
 function generateBoardSeed() {
-  // Simple random seed for now; can be improved later.
   return randomUUID();
 }
 
